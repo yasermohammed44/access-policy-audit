@@ -1,0 +1,14 @@
+{
+  "roles": {
+    "reader": {"inherits": [], "permissions": ["reports:read"]},
+    "publisher": {"inherits": ["reader"], "permissions": ["reports:publish", "secrets:*"]},
+    "observer": {"inherits": [], "permissions": ["metrics:read"]}
+  },
+  "subjects": {
+    "build-bot": {
+      "roles": ["publisher"], "allowed": ["reports:read", "metrics:read"],
+      "required": ["reports:read", "metrics:read"]
+    },
+    "dashboard": {"roles": ["observer"], "allowed": ["metrics:read"], "required": []}
+  }
+}

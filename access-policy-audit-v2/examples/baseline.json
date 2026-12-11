@@ -1,0 +1,13 @@
+{
+  "roles": {
+    "reader": {"inherits": [], "permissions": ["reports:read"]},
+    "publisher": {"inherits": ["reader"], "permissions": ["reports:publish"]}
+  },
+  "subjects": {
+    "build-bot": {
+      "roles": ["reader"], "allowed": ["reports:read", "reports:publish"],
+      "required": ["reports:read"]
+    },
+    "old-reporter": {"roles": ["reader"], "allowed": ["reports:read"], "required": []}
+  }
+}
