@@ -1,26 +1,29 @@
 # Access Policy Audit v2
 
-**An offline audit tool that shows who gained risky access, which role granted it, and whether the change should block a release.** It analyzes fictional or local JSON snapshots. It never connects to a cloud account or changes permissions.
+**Find risky access changes and trace them back to the roles that granted them.** Access Policy Audit is an offline Python CLI that compares two role-based access snapshots. It produces a machine-readable audit and a shareable HTML report without connecting to a cloud provider or changing permissions.
 
-| Feature | What it tells you |
-|---|---|
-| Inheritance-aware audit | Resolves effective permissions across multi-level role graphs and rejects cycles |
-| Explainable findings | Shows one shortest inheritance route per assigned role to a role that directly grants the permission |
-| Baseline comparison | Separates new, resolved, and persisting findings from grants and revocations |
-| Regression gate | Can fail on newly introduced findings above a chosen severity without blocking on existing findings |
-| Offline reports | Deterministic JSON for automation and a self-contained HTML report for review |
+## What it does
+
+| Feature | What you get |
+| --- | --- |
+| Role inheritance | Effective permissions across multi-level role graphs, with cycle detection |
+| Grant explanations | One shortest path from each granting assigned role to a role that declares the permission |
+| Baseline comparison | Grants and revocations by subject, plus new, resolved, and persisting findings |
+| Release gate | A nonzero exit code for findings at or above a chosen severity, optionally limited to new findings |
+| Offline reporting | Deterministic JSON and a self-contained HTML report |
 
 ## Quick start
 
-Requires Python 3.10+; no dependencies. Run from the repository root.
+From the repository root, enter the project folder and run the commands below with **Python 3.10+**. No third-party packages are required.
 
 ```sh
+cd access-policy-audit-v2
 python audit.py examples/current.json --baseline examples/baseline.json
 python audit.py examples/current.json --baseline examples/baseline.json --format html > audit-report.html
 python -m unittest -v
 ```
 
-Open `audit-report.html` in a browser. The synthetic demo finds a broad wildcard for a build bot, an unexpected publish grant, and a missing required grant. The comparison also shows how access changed for each affected subject.
+Open the generated `audit-report.html` in a browser, or download and open the included [demo report](access-policy-audit-v2/examples/demo-report.html). The synthetic example flags a broad wildcard grant, an unexpected publish permission, and a missing required permission. It also shows what changed for each affected subject.
 
 ## Use as a release check
 
@@ -28,25 +31,40 @@ Open `audit-report.html` in a browser. The synthetic demo finds a broad wildcard
 python audit.py examples/current.json --baseline examples/baseline.json --fail-on-regressions --min-severity high
 ```
 
-On the demo this prints a complete report and exits **1**. Use `--fail-on-findings` instead to check every current finding. Default output is JSON, and the default minimum severity is `medium`. The severity threshold changes the exit code, not what appears in a report.
+The demo exits **1** because the baseline comparison detects a newly introduced high-severity finding. Use `--fail-on-findings` instead to check all current findings. The severity threshold affects the exit code, not which findings appear in the report.
 
-| Exit | Meaning |
-|---|---|
-| 0 | Valid report; selected gate passed or no gate requested |
-| 1 | Valid report; selected gate found a blocking issue |
-| 2 | Invalid CLI options or input; inspect stderr |
+| Exit code | Meaning |
+| --- | --- |
+| `0` | Valid report. The selected gate passed, or no gate was requested. |
+| `1` | Valid report. The selected gate found a blocking issue. |
+| `2` | Invalid input or CLI options. Check stderr. |
 
-## Model and algorithm
+## How it works
 
-- A snapshot has a `roles` map (each role has `inherits` and `permissions`) and a `subjects` map (each subject has assigned `roles`, explicit `allowed` permissions, and `required` permissions).
-- A topological pass propagates grants and detects cycles. A cached breadth-first search follows parent links to find a shortest explanation for each permission. Sorting makes the tie-breaking and output repeatable.
-- Findings are matched by **subject + finding type + permission**. A finding is new when that combination was absent in the baseline, including when an allowlist edit makes an existing grant newly noncompliant.
-- A wildcard such as `secrets:*` is flagged as broad but not expanded. This is an additive role model, not a simulator for provider-specific deny rules, resource scopes, conditional access, or wildcard precedence. Reports may contain sensitive subject and role names; review before sharing.
+Each snapshot defines `roles` with direct permissions and parent roles, and `subjects` with assigned roles, allowed permissions, and required permissions. See the [baseline](access-policy-audit-v2/examples/baseline.json) and [current snapshot](access-policy-audit-v2/examples/current.json) for complete examples.
 
-The test suite covers invalid snapshots, duplicate keys, cycles, multi-parent inheritance, shortest routes, report repeatability, regression states, severity filtering, and HTML output. The examples are synthetic. This is an original AI-assisted portfolio project.
+1. A topological traversal propagates grants and detects inheritance cycles.
+2. A cached breadth-first search reconstructs shortest grant paths. Sorted traversal keeps tie-breaking and output deterministic.
+3. Findings are matched by **subject, finding type, and permission**. A finding can be new even if the grant already existed, such as when a change to the allowlist makes it noncompliant.
+
+This is an additive role model, not a simulator for provider-specific deny rules, resource scopes, conditional access, or wildcard precedence. It flags wildcards such as `secrets:*` without expanding them. Review reports before sharing: real snapshots may expose subject and role names.
+
+## Repository layout
 
 ```text
-audit.py                  CLI, validation, analysis, reports
-tests.py                  subprocess-based CLI tests
-examples/{baseline,current}.json
+LICENSE                         MIT License
+README.md                       Project overview and usage
+access-policy-audit-v2/
+  audit.py                      CLI, validation, analysis, reports
+  tests.py                      CLI integration tests
+  examples/
+    baseline.json               Synthetic baseline
+    current.json                Synthetic snapshot to audit
+    demo-report.html            Pre-generated HTML report
 ```
+
+Original AI-assisted portfolio project. All included examples use synthetic data.
+
+## License
+
+Released under the **MIT License**. See [LICENSE](LICENSE).
